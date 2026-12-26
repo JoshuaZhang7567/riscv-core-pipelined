@@ -1,8 +1,8 @@
 // immgen: sign-extended immediate for each instruction format.
 
-import riscv_pkg::*;
-
-module immgen (
+module immgen
+    import riscv_pkg::*;
+(
     input  logic [31:7]     instr,
     input  imm_src_t        immsrc,
     output logic [XLEN-1:0] immext

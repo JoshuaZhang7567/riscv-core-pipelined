@@ -1,8 +1,8 @@
 // pc: program counter register. Resets to 0 and loads pc_next when en is high.
 
-import riscv_pkg::*;
-
-module pc (
+module pc
+    import riscv_pkg::*;
+(
     input  logic            clk,
     input  logic            reset,
     input  logic            en,         // low during a load-use stall

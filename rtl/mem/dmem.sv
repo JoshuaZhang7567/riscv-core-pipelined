@@ -2,9 +2,9 @@
 // Handles byte, halfword and word accesses (LB/LH/LW/LBU/LHU, SB/SH/SW);
 // loads are sign- or zero-extended.
 
-import riscv_pkg::*;
-
-module dmem #(
+module dmem
+    import riscv_pkg::*;
+#(
     parameter int unsigned DEPTH = 1024     // words (4 KiB)
 ) (
     input  logic            clk,

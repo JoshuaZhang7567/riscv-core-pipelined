@@ -1,9 +1,9 @@
 // imem: instruction ROM. Word-addressed, asynchronous read.
 // Loaded from MEM_INIT_F with $readmemh, or filled with NOPs if none is given.
 
-import riscv_pkg::*;
-
-module imem #(
+module imem
+    import riscv_pkg::*;
+#(
     parameter int unsigned DEPTH      = 1024,
     parameter              MEM_INIT_F = ""
 ) (

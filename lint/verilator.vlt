@@ -1,0 +1,22 @@
+`verilator_config
+// Lint waivers for `make lint`. Only intentional design choices belong here,
+// each with its reason. Anything else Verilator reports is a real finding.
+
+// IF/ID and ID/EX use a synchronous reset on purpose (their flush is clocked,
+// and Quartus error 10200 rejects mixing it into an async reset). The other
+// pipeline registers use an asynchronous reset.
+lint_off -rule SYNCASYNCNET -file "*rtl/top/riscv_top.sv" -match "*'reset'*"
+
+// Each memory decodes only the low address bits it needs, so out-of-range
+// addresses wrap (docs/PLAN.md section 3).
+lint_off -rule UNUSEDSIGNAL -file "*rtl/mem/dmem.sv" -match "*'addr'*"
+lint_off -rule UNUSEDSIGNAL -file "*rtl/mem/imem.sv" -match "*'pc_addr'*"
+
+// Board wrapper: KEY[3:1] are unused buttons, and only io_out[23:0] is shown.
+lint_off -rule UNUSEDSIGNAL -file "*rtl/fpga/de1soc_top.sv" -match "*'KEY'*"
+lint_off -rule UNUSEDSIGNAL -file "*rtl/fpga/de1soc_top.sv" -match "*'io_out'*"
+
+// Board reset synchronizer: asserts asynchronously, releases synchronously,
+// and powers up asserted through its initial value.
+lint_off -rule SYNCASYNCNET -file "*rtl/fpga/de1soc_top.sv" -match "*rst_sync'*"
+lint_off -rule PROCASSINIT  -file "*rtl/fpga/de1soc_top.sv" -match "*rst_sync'*"

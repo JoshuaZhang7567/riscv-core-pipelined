@@ -1,0 +1,41 @@
+# Runs on macOS with Homebrew so CI uses the same Icarus Verilog and
+# Verilator releases as local development (see README, Prerequisites).
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: make test + make fpga-sim
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Icarus Verilog
+        run: brew install icarus-verilog
+
+      - name: Tool versions
+        run: iverilog -V 2>&1 | head -1
+
+      - name: Directed tests
+        run: make test
+
+      - name: Board wrapper simulation
+        run: make fpga-sim
+
+  lint:
+    name: make lint
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Verilator
+        run: brew install verilator
+
+      - name: Tool versions
+        run: verilator --version
+
+      - name: Verilator lint
+        run: make lint

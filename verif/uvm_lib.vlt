@@ -1,0 +1,4 @@
+`verilator_config
+// The UVM library is third-party code: don't report its lint and style
+// warnings. Our own testbench code is still checked.
+lint_off -file "*third_party/uvm-verilator/*"

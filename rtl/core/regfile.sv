@@ -1,9 +1,9 @@
 // regfile: 32 x 32-bit register file. Two asynchronous reads, one synchronous
 // write, x0 hardwired to zero. Registers have no reset value.
 
-import riscv_pkg::*;
-
-module regfile (
+module regfile
+    import riscv_pkg::*;
+(
     input  logic                  clk,
     input  logic                  reg_write,
     input  logic [REG_ADDR_W-1:0] rd,

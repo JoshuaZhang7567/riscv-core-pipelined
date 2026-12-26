@@ -165,6 +165,16 @@ brew install surfer           # waveform viewer (native on Apple Silicon)
 
 Any waveform viewer that reads VCD files works. See `WAVE_VIEWER` below.
 
+For lint and the UVM work in progress (see [`docs/PLAN.md`](docs/PLAN.md)):
+
+```bash
+brew install verilator z3                      # lint, UVM simulation; z3 solves randomize() constraints
+brew install riscv64-elf-gcc                   # RISC-V cross compiler (rv32i/ilp32 multilib included)
+brew tap riscv-software-src/riscv
+brew install riscv-software-src/riscv/riscv-isa-sim   # Spike, the reference ISA simulator
+git submodule update --init                    # UVM library in third_party/
+```
+
 ### Running the regression
 
 ```bash
@@ -199,6 +209,8 @@ they don't affect results.
 | `make waves T=<test>` | Record a waveform for one test and open it in the viewer |
 | `make clean` | Delete everything in `build/` |
 | `make fpga-sim` | Simulate the DE1-SoC wrapper running the LED counter demo |
+| `make lint` | Verilator lint of the core and the board wrapper (`-Wall`; intentional waivers in `lint/verilator.vlt`) |
+| `make uvm-smoke SEED=<n>` | UVM tool check: constrained `randomize()`, a covergroup report, `$system` |
 
 Variables can be overridden on the command line, for example:
 
@@ -238,6 +250,9 @@ flowchart LR
   `build/<test>.log`. The empty `build/<test>.pass` marker is created only if
   `vvp` exited 0, so a failed test never looks up to date, and its log is kept
   for debugging.
+- **A compile error fails the whole run.** `make test` compiles first and
+  stops if that fails, so results left in `build/` from an earlier run are
+  never counted.
 - **Every test runs, even after a failure.** `make test` runs the tests
   through `$(MAKE) -k run`, so one failure doesn't stop the rest. Then it
   prints the summary.
@@ -316,7 +331,9 @@ riscv-core-pipelined/
 ├── CLAUDE.md                # Working notes for AI-assisted sessions
 ├── docs/
 │   ├── CPU-Pipelined.png    # Pipeline datapath diagram
-│   └── PLAN.md              # Verification plan and spec (UVM + Spike, in progress)
+│   ├── PLAN.md              # Verification plan and spec (UVM + Spike, in progress)
+│   ├── LOG.md               # Progress, issues and learning objectives, per session
+│   └── BUGS.md              # Real bugs found (design and test infrastructure)
 ├── fpga/
 │   └── de1soc/              # Quartus project (.qpf/.qsf/.sdc) and demo program hex
 ├── rtl/
@@ -332,5 +349,10 @@ riscv-core-pipelined/
 ├── sw/
 │   └── asm/                 # Test programs (.hex) and expected results (.expected)
 ├── tools/                   # rv32i_asm.py encoder, test and demo-program generators
+├── lint/                    # Verilator lint waivers, each with its reason
+├── verif/                   # UVM environment (in progress); smoke/ holds the tool check
+├── third_party/
+│   └── uvm-verilator/       # UVM library (Git submodule, pinned)
+├── .github/workflows/       # CI: make test, make fpga-sim, make lint
 └── build/                   # Created by make (compiled sim, logs, waveforms); not in git
 ```

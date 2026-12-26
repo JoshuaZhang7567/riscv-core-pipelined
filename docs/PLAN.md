@@ -237,10 +237,17 @@ A gate must pass before the next phase starts, unless a checkpoint says otherwis
 
 ### Phase 1: tools (day 1, 5 hours)
 
-- [ ] Install Verilator 5.054 or later, a RISC-V GCC and Spike
-- [ ] Small UVM test with a constrained `randomize()`, a `covergroup` and a coverage report
-- [ ] Record the chosen simulator and its command here: ____
-- [ ] GitHub Actions runs `make test` and `make lint` on every push
+- [x] Install Verilator 5.054 or later, a RISC-V GCC and Spike
+- [x] Small UVM test with a constrained `randomize()`, a `covergroup` and a coverage report
+- [x] Record the chosen simulator and its command here: Verilator 5.054 with z3 5.5.0 as its constraint solver, and the UVM library from `chipsalliance/uvm-verilator` (based on IEEE 1800.2-2020) pinned at `5d72b66` as the submodule `third_party/uvm-verilator`. Command: `make uvm-smoke SEED=<n>`
+- [ ] GitHub Actions runs `make test` and `make lint` on every push (workflow written; not yet run on GitHub, and `make lint` has 9 open findings)
+
+Day 1 findings that later phases depend on:
+
+- UVM ends every run with `$finish`, so the exit code is 0 even after a `UVM_FATAL`. Every UVM make target must also check the report counts in the log.
+- A bare `inside {a, b, c}` constraint came out about 39% / 39% / 22% over six seeds. The same choice written as a `dist` with equal weights came out about 1/3 each, and `dist` weights were accurate in general. Check distributions in coverage instead of assuming they are uniform.
+- `get_coverage()` works only on a whole covergroup, not on one coverpoint or cross. Per-bin results come from `verilator_coverage --report hier --filter-type covergroup coverage.dat`.
+- Spike runs an rv32i ELF with the command in section 5 and exits when the program writes `tohost`.
 
 **Gate:** the small UVM test prints coverage, and CI is green. If Verilator fails, try the next simulator the same day.
 
@@ -372,3 +379,5 @@ Always call the planted bugs "injected." Report real bugs separately, and only i
 | 2026-12-24 | I/O moves to `0x1000_0000` | Frees `0x8000_0000` to match Spike and standard linker maps |
 | 2026-12-24 | Verilator first for UVM | Runs on macOS and in CI |
 | 2026-12-25 | AI writes setup scripts | They are not the skills this project is meant to show |
+| 2026-12-26 | Verilator 5.054 + `uvm-verilator` as a pinned submodule | Smoke test passed with full DPI and 0 UVM warnings. The official `uvm-core` 2020.3.1 also ran, but only with `UVM_NO_DPI`, because it has no Verilator DPI backend |
+| 2026-12-26 | CI on macOS runners with Homebrew | Same Icarus and Verilator releases as local development |

@@ -4,9 +4,9 @@
 // Pipeline registers: IF/ID (stall + flush), ID/EX (flush), EX/MEM, MEM/WB
 // Hazards:            forwarding, load-use stall, branch/jump flush (hazard.sv)
 
-import riscv_pkg::*;
-
-module riscv_top #(
+module riscv_top
+    import riscv_pkg::*;
+#(
     parameter              IMEM_INIT_F     = "",
     parameter int unsigned IMEM_DEPTH      = 1024,
     parameter int unsigned DMEM_DEPTH      = 1024

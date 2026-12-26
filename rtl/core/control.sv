@@ -4,9 +4,9 @@
 // Branches are not resolved here. The branch and jump flags travel to EX,
 // where the ALU zero flag and funct3 decide the next PC.
 
-import riscv_pkg::*;
-
-module control (
+module control
+    import riscv_pkg::*;
+(
     // Instruction fields
     input  opcode_t              opcode,
     input  logic [2:0]           funct3,

@@ -1,9 +1,9 @@
 // alu: RV32I arithmetic, logic, compare and shift operations.
 // The zero flag is used by branch resolution in EX.
 
-import riscv_pkg::*;
-
-module alu (
+module alu
+    import riscv_pkg::*;
+(
     input  logic [XLEN-1:0] a,              // rs1 or PC
     input  logic [XLEN-1:0] b,              // rs2 or immediate
     input  alu_control_t    alu_control,    // operation select
@@ -12,14 +12,13 @@ module alu (
 );
 
     logic [XLEN-1:0] sum;
-    logic            cout;
 
     // Shared add/subtract datapath
     always_comb begin
         if (alu_control == ALU_SUB)
-            {cout, sum} = {1'b0, a} + {1'b0, ~b} + 33'd1;
+            sum = a + ~b + 32'd1;
         else
-            {cout, sum} = {1'b0, a} + {1'b0,  b};
+            sum = a + b;
     end
 
     always_comb begin

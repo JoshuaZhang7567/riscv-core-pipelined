@@ -1,7 +1,9 @@
 # --- Tools (override on the command line, e.g. make WAVE_VIEWER=gtkwave) ---
-IVERILOG    ?= iverilog
-IVFLAGS     := -g2012
-WAVE_VIEWER ?= surfer
+IVERILOG          ?= iverilog
+IVFLAGS           := -g2012
+VERILATOR         ?= verilator
+VERILATOR_COV     ?= verilator_coverage
+WAVE_VIEWER       ?= surfer
 
 # --- Paths ---
 BUILD    := build
@@ -26,8 +28,25 @@ SRC     := $(RTL_SRC) tb/system/tb_riscv_universal.sv
 FPGA_DIR     := fpga/de1soc
 FPGA_HEX     := $(FPGA_DIR)/led_counter.hex
 FPGA_SIM     := $(BUILD)/tb_de1soc_top.vvp
-FPGA_SIM_SRC := $(RTL_SRC) rtl/fpga/hex7seg.sv rtl/fpga/de1soc_top.sv \
-                tb/fpga/tb_de1soc_top.sv
+FPGA_RTL     := $(RTL_SRC) rtl/fpga/hex7seg.sv rtl/fpga/de1soc_top.sv
+FPGA_SIM_SRC := $(FPGA_RTL) tb/fpga/tb_de1soc_top.sv
+
+# --- Lint (Verilator) ---
+# Waivers for intentional design choices, each with its reason, are in the .vlt
+LINT_FLAGS   := --lint-only -Wall
+LINT_WAIVERS := lint/verilator.vlt
+
+# --- UVM (Verilator + the UVM library in third_party/, a Git submodule) ---
+# Constrained randomize() needs the z3 solver on PATH.
+UVM_SRC    := third_party/uvm-verilator/src
+UVM_BUILD  := $(BUILD)/uvm
+SEED       ?= 1
+UVM_ARGS   ?=
+UVM_VFLAGS := --binary --timing --vpi -j 0 --coverage-user verif/uvm_lib.vlt \
+              +incdir+$(UVM_SRC) $(UVM_SRC)/uvm_pkg.sv $(UVM_SRC)/dpi/uvm_dpi.cc \
+              -CFLAGS "-I$(abspath $(UVM_SRC)/dpi) -I$(abspath verif/compat)"
+SMOKE_DIR  := $(UVM_BUILD)/smoke
+SMOKE_BIN  := $(SMOKE_DIR)/obj/uvm_smoke
 
 # If a recipe fails, delete the target it was writing
 .DELETE_ON_ERROR:
@@ -37,8 +56,11 @@ all: compile
 
 compile: $(SIM)
 
-# Run every test (even after a failure), then print the summary and set the exit code
+# Run every test (even after a failure), then print the summary and set the exit code.
+# Compile first: if that fails, stop here. Otherwise .pass markers and logs
+# left from an earlier run would be counted as passes.
 test:
+	@$(MAKE) --no-print-directory compile || { echo "  FAIL  compile error, no tests ran"; exit 1; }
 	-$(MAKE) -k run
 	@pass=0; fail=0; \
 	for t in $(TESTS); do \
@@ -85,7 +107,40 @@ $(FPGA_SIM): $(FPGA_SIM_SRC)
 	mkdir -p $(BUILD)
 	$(IVERILOG) $(IVFLAGS) -o $@ $^
 
+# --- Lint: the core with its default parameters, then the board wrapper ---
+lint:
+	$(VERILATOR) $(LINT_FLAGS) --top-module riscv_top $(LINT_WAIVERS) $(RTL_SRC)
+	$(VERILATOR) $(LINT_FLAGS) --top-module de1soc_top $(LINT_WAIVERS) $(FPGA_RTL)
+	@echo "  lint clean"
+
+# --- UVM smoke test (phase 1 tool check) ---
+# UVM ends every run with $finish, so the exit code is 0 even after a
+# UVM_FATAL. A run passes only if the exit code is 0, the report shows no
+# UVM_ERROR or UVM_FATAL, and a coverage file was written.
+uvm-smoke: $(SMOKE_BIN)
+	@echo "  seed = $(SEED)"
+	@cd $(SMOKE_DIR) && rm -f coverage.dat && \
+	  ./obj/uvm_smoke +verilator+seed+$(SEED) $(UVM_ARGS) > run.log 2>&1; rc=$$?; \
+	  grep -E "UVM_INFO.*\[(RAND|COV)\]|system works" run.log; \
+	  if [ -f coverage.dat ]; then $(VERILATOR_COV) --report hier --filter-type covergroup coverage.dat; fi; \
+	  if [ $$rc -eq 0 ] && grep -qE "^UVM_ERROR : +0$$" run.log && \
+	     grep -qE "^UVM_FATAL : +0$$" run.log && [ -f coverage.dat ]; then \
+	    echo "  UVM smoke: PASS  (log: $(SMOKE_DIR)/run.log)"; \
+	  else \
+	    grep -E "UVM_(ERROR|FATAL)" run.log | head -5; \
+	    echo "  UVM smoke: FAIL  (see $(SMOKE_DIR)/run.log)"; exit 1; \
+	  fi
+
+$(SMOKE_BIN): verif/smoke/uvm_smoke.sv verif/uvm_lib.vlt | $(UVM_SRC)/uvm_pkg.sv
+	mkdir -p $(SMOKE_DIR)
+	$(VERILATOR) $(UVM_VFLAGS) verif/smoke/uvm_smoke.sv --top-module uvm_smoke_top \
+	  --Mdir $(SMOKE_DIR)/obj -o uvm_smoke > $(SMOKE_DIR)/build.log 2>&1 \
+	  || { grep -E "%(Error|Warning)|error:" $(SMOKE_DIR)/build.log | head -20; exit 1; }
+
+$(UVM_SRC)/uvm_pkg.sv:
+	@echo "UVM library missing. Run: git submodule update --init"; exit 1
+
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all compile test run waves fpga-sim clean
+.PHONY: all compile test run waves fpga-sim lint uvm-smoke clean

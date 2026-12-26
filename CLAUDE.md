@@ -8,10 +8,10 @@ Read `docs/PLAN.md` before starting any task. It holds the spec, the phases and 
 
 Update this section at the end of every session.
 
-- Phase: 1 (tools)
-- Last passing gate: none
-- Next task: run a small UVM test with `randomize()` and a `covergroup`
-- UVM simulator: not chosen yet
+- Phase: 1 (tools). Tools installed, UVM smoke test passes, CI workflow written.
+- Last passing gate: none (phase 1 needs CI green)
+- Next task: the user fixes the 9 `make lint` findings (move `import riscv_pkg::*` into each module header; remove the unused `cout` in `alu.sv`), then push and confirm CI is green
+- UVM simulator: Verilator 5.054 + z3, UVM from `third_party/uvm-verilator` (see PLAN.md section 10, phase 1)
 - Bug hunt: not started
 - Known issues: see PLAN.md, section 3
 
@@ -74,10 +74,11 @@ These exist today:
 - `make test`: 7 directed programs in Icarus Verilog
 - `make waves T=test_alu`: waveform for one program
 - `make fpga-sim`: board wrapper simulation
+- `make lint`: Verilator lint; waivers with reasons in `lint/verilator.vlt`
+- `make uvm-smoke SEED=<n>`: phase 1 UVM tool check
 
 These are to be created by the plan:
 
-- `make lint`: Verilator lint
 - `make riscv-tests`: official instruction tests
 - `make run-elf ELF=<path>`: run a compiled program; print its result, cycles and CPI
 - `make spike-check ELF=<path>`: compare the CPU's trace with Spike
