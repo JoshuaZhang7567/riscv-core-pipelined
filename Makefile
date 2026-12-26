@@ -1,24 +1,26 @@
-# --- Tools and paths (override on the command line, e.g. make IVFLAGS=...) ---
-IVERILOG ?= iverilog
-IVFLAGS  := -g2012
-BUILD    := build
-SIM      := $(BUILD)/tb_riscv_universal.vvp
-TESTDIR := sw/asm
-TEST_HEX := $(wildcard $(TESTDIR)/*.hex)
-PASSES := $(patsubst $(TESTDIR)/%.hex,$(BUILD)/%.pass,$(TEST_HEX))
-TESTS := $(patsubst $(TESTDIR)/%.hex,%,$(TEST_HEX))
-T ?= test_basic
+# --- Tools (override on the command line, e.g. make WAVE_VIEWER=gtkwave) ---
+IVERILOG    ?= iverilog
+IVFLAGS     := -g2012
 WAVE_VIEWER ?= surfer
 
-# All sources, in compile order (package first: other files import it)
-RTL_SRC  := rtl/riscv_pkg.sv \
-            rtl/lib/adder.sv rtl/lib/mux2.sv rtl/lib/mux3.sv \
-            rtl/core/pc.sv rtl/core/alu.sv rtl/core/regfile.sv \
-            rtl/core/immgen.sv rtl/core/control.sv \
-            rtl/core/hazard.sv \
-            rtl/mem/imem.sv rtl/mem/dmem.sv \
-            rtl/top/riscv_top.sv
-SRC      := $(RTL_SRC) tb/system/tb_riscv_universal.sv
+# --- Paths ---
+BUILD    := build
+SIM      := $(BUILD)/tb_riscv_universal.vvp
+TESTDIR  := sw/asm
+TEST_HEX := $(wildcard $(TESTDIR)/*.hex)
+TESTS    := $(patsubst $(TESTDIR)/%.hex,%,$(TEST_HEX))
+PASSES   := $(patsubst $(TESTDIR)/%.hex,$(BUILD)/%.pass,$(TEST_HEX))
+T        ?= test_basic
+
+# All core sources, in compile order (package first: other files import it).
+# Keep in sync with fpga/de1soc/riscv_de1soc.qsf.
+RTL_SRC := rtl/riscv_pkg.sv \
+           rtl/lib/adder.sv rtl/lib/mux2.sv rtl/lib/mux3.sv \
+           rtl/core/pc.sv rtl/core/alu.sv rtl/core/regfile.sv \
+           rtl/core/immgen.sv rtl/core/control.sv rtl/core/hazard.sv \
+           rtl/mem/imem.sv rtl/mem/dmem.sv \
+           rtl/top/riscv_top.sv
+SRC     := $(RTL_SRC) tb/system/tb_riscv_universal.sv
 
 # --- FPGA (Terasic DE1-SoC) ---
 FPGA_DIR     := fpga/de1soc
@@ -33,6 +35,9 @@ FPGA_SIM_SRC := $(RTL_SRC) rtl/fpga/hex7seg.sv rtl/fpga/de1soc_top.sv \
 # Default goal: first target in the file
 all: compile
 
+compile: $(SIM)
+
+# Run every test (even after a failure), then print the summary and set the exit code
 test:
 	-$(MAKE) -k run
 	@pass=0; fail=0; \
@@ -46,13 +51,10 @@ test:
 	echo "  $$pass passed, $$fail failed"; \
 	[ $$fail -eq 0 ]
 
-
 run: $(PASSES)
 
 waves: $(BUILD)/$(T).vcd
 	$(WAVE_VIEWER) $< &
-
-compile: $(SIM)
 
 # Compile once; rebuilds only when a source is newer than the binary
 $(SIM): $(SRC)
@@ -71,7 +73,7 @@ $(BUILD)/%.vcd: $(SIM) $(TESTDIR)/%.hex $(TESTDIR)/%.expected
 
 # --- FPGA targets ---
 # Demo program ROM image for the board
-$(FPGA_HEX): tools/gen_led_counter.py tools/gen_test.py
+$(FPGA_HEX): tools/gen_led_counter.py tools/rv32i_asm.py
 	python3 tools/gen_led_counter.py
 
 # Simulate the board wrapper running the demo program
@@ -86,4 +88,4 @@ $(FPGA_SIM): $(FPGA_SIM_SRC)
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all compile clean test run waves fpga-sim
+.PHONY: all compile test run waves fpga-sim clean

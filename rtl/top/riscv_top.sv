@@ -1,10 +1,8 @@
-// ============================================================================
-// 5-Stage Pipelined RV32I CPU Top Module
+// riscv_top: 5-stage pipelined RV32I CPU.
 //
-// Stages:  IF → ID → EX → MEM → WB
-// Pipeline registers: IF/ID (with stall+flush), ID/EX (flush), EX/MEM, MEM/WB
-// Features: Data forwarding, load-use stall, branch/jump flush
-// ============================================================================
+// Stages:             IF -> ID -> EX -> MEM -> WB
+// Pipeline registers: IF/ID (stall + flush), ID/EX (flush), EX/MEM, MEM/WB
+// Hazards:            forwarding, load-use stall, branch/jump flush (hazard.sv)
 
 import riscv_pkg::*;
 
@@ -140,7 +138,7 @@ module riscv_top #(
     logic             reg_write_W;   // write enable from WB stage
     logic [4:0]       rd_W;          // destination register from WB stage
 
-    regfile rf (
+    regfile reg_file (
         .clk        (clk),
         .reg_write  (reg_write_W),
         .rd         (rd_W),
@@ -181,7 +179,7 @@ module riscv_top #(
     // Synchronous reset for the same reason as IF/ID (flushE is synchronous)
     always_ff @(posedge clk)
         if (reset || flushE) begin
-            // Control — all zeros = NOP (no writes, no branches)
+            // Control: all zeros = NOP (no writes, no branches)
             reg_write_E    <= 1'b0;
             alu_ctrl_E     <= ALU_ADD;
             alu_src_1_E    <= 1'b0;
@@ -303,8 +301,8 @@ module riscv_top #(
             case (funct3_E)
                 3'b000:  branch_taken_E =  alu_zero_E;  // BEQ
                 3'b001:  branch_taken_E = ~alu_zero_E;   // BNE
-                3'b100:  branch_taken_E = ~alu_zero_E;   // BLT  (SLT==1 → result!=0)
-                3'b101:  branch_taken_E =  alu_zero_E;   // BGE  (SLT==0 → result==0)
+                3'b100:  branch_taken_E = ~alu_zero_E;   // BLT  (SLT = 1, so result != 0)
+                3'b101:  branch_taken_E =  alu_zero_E;   // BGE  (SLT = 0, so result == 0)
                 3'b110:  branch_taken_E = ~alu_zero_E;   // BLTU
                 3'b111:  branch_taken_E =  alu_zero_E;   // BGEU
                 default: branch_taken_E = 1'b0;
@@ -437,7 +435,7 @@ module riscv_top #(
         .y  (result_W)
     );
 
-    // result_W → regfile write port (wired above in ID stage regfile instance)
+    // result_W drives the register file write port (see the ID stage)
 
     // ========================================================================
     //  Hazard Unit

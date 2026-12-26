@@ -1,6 +1,6 @@
-// Board-level smoke test: runs fpga/de1soc/led_counter.hex on de1soc_top and
-// checks that the LEDs count up by one, HEX0 shows the count, and the delay
-// scales with the switches (SW read through memory-mapped I/O).
+// tb_de1soc_top: board-level smoke test. Runs fpga/de1soc/led_counter.hex on
+// de1soc_top and checks that the LEDs count up by one, HEX0 shows the count,
+// and the delay scales with the switches (SW read through memory-mapped I/O).
 
 `timescale 1ns / 1ps
 
@@ -16,11 +16,10 @@ module tb_de1soc_top;
 
     de1soc_top #(.IMEM_INIT_F("fpga/de1soc/led_counter.hex")) dut (.*);
 
-    integer fail_count = 0;
-    integer t_prev;
+    int fail_count = 0;
 
     // Wait for the next LED change (with timeout), return the cycles it took
-    task automatic next_count(output integer cycles);
+    task automatic next_count(output int cycles);
         logic [9:0] prev;
         prev   = LEDR;
         cycles = 0;
@@ -34,7 +33,7 @@ module tb_de1soc_top;
         end
     endtask
 
-    integer c, period_sw0, period_sw1;
+    int c, period_sw0, period_sw1;
 
     initial begin
         // Press and release reset

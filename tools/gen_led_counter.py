@@ -20,14 +20,14 @@ Program (uses the memory-mapped I/O in riscv_top):
     0x20  addi x5, x5, 1
     0x24  jal  x0, loop
 
-At 50 MHz: SW = 0 → ~760 counts/s, all switches up → ~1.3 s per count.
+At 50 MHz: SW = 0 gives ~760 counts/s; all switches up gives ~1.3 s per count.
 """
 
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
-from gen_test import TestProgram
+from rv32i_asm import TestProgram
 
 IMEM_DEPTH = 256
 OUT_PATH = os.path.join(os.path.dirname(__file__), "..", "fpga", "de1soc", "led_counter.hex")

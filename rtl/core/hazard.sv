@@ -1,79 +1,73 @@
-// ============================================================================
-// Hazard Unit for 5-Stage Pipelined RV32I CPU
-//
-// Responsibilities:
-// 1. Data Forwarding: Route newer data from MEM or WB stages back to EX stage.
-// 2. Load-Use Stalls: Freeze IF and ID stages if a Load instruction is active.
-// 3. Control Flushes: Clear instructions in IF and ID if a branch/jump is taken.
-// ============================================================================
+// hazard: hazard unit for the 5-stage pipeline.
+//   1. Forwarding: route newer results from MEM or WB back to EX.
+//   2. Load-use stall: hold IF and ID for one cycle when EX holds a load
+//      whose result the instruction in ID needs.
+//   3. Control flush: clear IF/ID and ID/EX when a branch is taken or a jump
+//      executes in EX.
 
 module hazard (
-    // ---- Fetch Stage Signals ----
-    output logic       stallF,      // Freeze the PC
+    // ---- Fetch ----
+    output logic       stallF,      // hold the PC
 
-    // ---- Decode Stage Signals ----
-    input  logic [4:0] rs1D,        // Source reg 1 in Decode
-    input  logic [4:0] rs2D,        // Source reg 2 in Decode
-    output logic       stallD,      // Freeze the IF/ID pipeline register
-    output logic       flushD,      // Clear the IF/ID pipeline register
+    // ---- Decode ----
+    input  logic [4:0] rs1D,        // source register 1 in ID
+    input  logic [4:0] rs2D,        // source register 2 in ID
+    output logic       stallD,      // hold the IF/ID register
+    output logic       flushD,      // clear the IF/ID register
 
-    // ---- Execute Stage Signals ----
-    input  logic [4:0] rs1E,        // Source reg 1 in Execute
-    input  logic [4:0] rs2E,        // Source reg 2 in Execute
-    input  logic [4:0] rdE,         // Destination reg in Execute
-    input  logic [1:0] pcSrcE,      // 2-bit PC source (00=PC+4, 01=Branch/JAL, 10=JALR)
-    input  logic       memReadE,    // 1 if instruction in Execute is a Load (LW)
-    output logic [1:0] forwardAE,   // Select line for ALU Input A mux3
-    output logic [1:0] forwardBE,   // Select line for ALU Input B mux3
-    output logic       flushE,      // Clear the ID/EX pipeline register
+    // ---- Execute ----
+    input  logic [4:0] rs1E,        // source register 1 in EX
+    input  logic [4:0] rs2E,        // source register 2 in EX
+    input  logic [4:0] rdE,         // destination register in EX
+    input  logic [1:0] pcSrcE,      // 00 = PC + 4, 01 = branch/JAL, 10 = JALR
+    input  logic       memReadE,    // EX holds a load
+    output logic [1:0] forwardAE,   // ALU input A forwarding select
+    output logic [1:0] forwardBE,   // ALU input B forwarding select
+    output logic       flushE,      // clear the ID/EX register
 
-    // ---- Memory Stage Signals ----
-    input  logic [4:0] rdM,         // Destination reg in Memory
-    input  logic       regWriteM,   // 1 if instruction in Memory writes to a reg
+    // ---- Memory ----
+    input  logic [4:0] rdM,         // destination register in MEM
+    input  logic       regWriteM,   // MEM instruction writes a register
 
-    // ---- Writeback Stage Signals ----
-    input  logic [4:0] rdW,         // Destination reg in Writeback
-    input  logic       regWriteW    // 1 if instruction in Writeback writes to a reg
+    // ---- Writeback ----
+    input  logic [4:0] rdW,         // destination register in WB
+    input  logic       regWriteW    // WB instruction writes a register
 );
 
     // ========================================================================
-    // 1. DATA FORWARDING LOGIC (Bypassing)
+    // 1. Forwarding
     // ========================================================================
-    // If the Execute stage needs a register that the MEM or WB stage is 
-    // currently working on, forward the data directly to the ALU mux3s.
-    // Note: We check `rd != 0` because RISC-V register x0 is hardwired to 0.
-    
-    always_comb begin
-        // Forwarding for ALU Input A (rs1)
-        if (((rs1E == rdM) && regWriteM) && (rs1E != 0)) 
-            forwardAE = 2'b10; // Forward from Memory stage (most recent)
-        else if (((rs1E == rdW) && regWriteW) && (rs1E != 0)) 
-            forwardAE = 2'b01; // Forward from Writeback stage (older)
-        else 
-            forwardAE = 2'b00; // No hazard, use standard register file output
+    // If EX reads a register that MEM or WB is about to write, take the value
+    // from that stage instead of the register file. MEM is checked first
+    // because it holds the newer instruction. x0 is never forwarded.
+    // Select: 10 = from MEM, 01 = from WB, 00 = register file value.
 
-        // Forwarding for ALU Input B (rs2)
-        if (((rs2E == rdM) && regWriteM) && (rs2E != 0)) 
-            forwardBE = 2'b10; // Forward from Memory stage
-        else if (((rs2E == rdW) && regWriteW) && (rs2E != 0)) 
-            forwardBE = 2'b01; // Forward from Writeback stage
-        else 
-            forwardBE = 2'b00; // No hazard, use standard register file output
+    always_comb begin
+        // ALU input A (rs1)
+        if (((rs1E == rdM) && regWriteM) && (rs1E != 0))
+            forwardAE = 2'b10;
+        else if (((rs1E == rdW) && regWriteW) && (rs1E != 0))
+            forwardAE = 2'b01;
+        else
+            forwardAE = 2'b00;
+
+        // ALU input B (rs2)
+        if (((rs2E == rdM) && regWriteM) && (rs2E != 0))
+            forwardBE = 2'b10;
+        else if (((rs2E == rdW) && regWriteW) && (rs2E != 0))
+            forwardBE = 2'b01;
+        else
+            forwardBE = 2'b00;
     end
 
     // ========================================================================
-    // 2. LOAD-USE STALL LOGIC
+    // 2. Load-use stall
     // ========================================================================
-    // If the instruction in Execute is a Load (memReadE), and it is writing 
-    // to a register (rdE) that the instruction in Decode currently needs 
-    // (rs1D or rs2D), we MUST stall for 1 clock cycle to wait for RAM.
-    //
-    // FIX: Added (rdE != 0) guard. Without it, a load targeting x0
-    // (e.g. "lw x0, 0(x1)") would incorrectly trigger a stall whenever
-    // the instruction in Decode reads x0 as rs1D/rs2D (very common for
-    // "don't care" operand fields), even though x0 is hardwired to 0
-    // and no real hazard exists.
-    
+    // A load's data is ready only at the end of MEM, too late to forward to
+    // the very next instruction. If EX holds a load whose rd matches rs1D or
+    // rs2D, stall for one cycle. A load to x0 never stalls, because x0 is
+    // always zero and instructions often have x0 in their source fields.
+
     logic lwStall;
 
     always_comb begin
@@ -81,18 +75,18 @@ module hazard (
     end
 
     // ========================================================================
-    // 3. STALL & FLUSH ASSIGNMENTS
+    // 3. Stall and flush outputs
     // ========================================================================
-    
-    // Stall Fetch and Decode if there is a Load-Use hazard
+
+    // Hold IF and ID during a load-use stall
     assign stallF = lwStall;
     assign stallD = lwStall;
 
-    // Flush Execute stage if there is a Load-Use hazard (to insert a bubble)
-    // OR if a branch/jump is taken (because the instruction in EX is wrong)
+    // Clear ID/EX to insert a bubble on a load-use stall, or to remove the
+    // wrong-path instruction when a branch is taken or a jump executes
     assign flushE = lwStall || (pcSrcE != 2'b00);
 
-    // Flush Decode stage if a branch/jump is taken (the fetched instruction is wrong)
+    // Clear IF/ID when a branch is taken or a jump executes
     assign flushD = (pcSrcE != 2'b00);
 
 endmodule

@@ -1,10 +1,10 @@
-// Universal testbench — runs any RV32I test program via command-line args.
-//   +HEX_FILE=<path>    — program hex file for IMEM
-//   +EXPECTED=<path>     — expected results file
+// tb_riscv_universal: runs any test program and checks registers and data
+// memory against an expected-results file.
+//   +HEX_FILE=<path>   program hex file for IMEM
+//   +EXPECTED=<path>   expected-results file (see README)
+//   +VCD=<path>        optional: dump a waveform
 
 `timescale 1ns / 1ps
-
-import riscv_pkg::*;
 
 module tb_riscv_universal;
 
@@ -26,35 +26,35 @@ module tb_riscv_universal;
     );
 
     // Scoreboard
-    integer pass_count = 0;
-    integer fail_count = 0;
+    int pass_count = 0;
+    int fail_count = 0;
 
     // Check register equals expected value
-    task automatic check_reg_eq(input int addr, input [31:0] expected);
-        if (dut.rf.rf[addr] === expected) begin
+    task automatic check_reg_eq(input int addr, input logic [31:0] expected);
+        if (dut.reg_file.rf[addr] === expected) begin
             $display("  [PASS] x%-2d = 0x%08h (%0d)", addr, expected, expected);
             pass_count++;
         end else begin
             $display("  [FAIL] x%-2d = 0x%08h  (expected 0x%08h)",
-                     addr, dut.rf.rf[addr], expected);
+                     addr, dut.reg_file.rf[addr], expected);
             fail_count++;
         end
     endtask
 
     // Check register does NOT equal a value (branch skip verification)
-    task automatic check_reg_neq(input int addr, input [31:0] bad_val);
-        if (dut.rf.rf[addr] !== bad_val) begin
+    task automatic check_reg_neq(input int addr, input logic [31:0] bad_val);
+        if (dut.reg_file.rf[addr] !== bad_val) begin
             $display("  [PASS] x%-2d != 0x%08h (skipped)", addr, bad_val);
             pass_count++;
         end else begin
             $display("  [FAIL] x%-2d = 0x%08h  (should have been skipped!)",
-                     addr, dut.rf.rf[addr]);
+                     addr, dut.reg_file.rf[addr]);
             fail_count++;
         end
     endtask
 
     // Check memory word equals expected value
-    task automatic check_mem_eq(input int addr, input [31:0] expected);
+    task automatic check_mem_eq(input int addr, input logic [31:0] expected);
         if (dut.data_mem.ram[addr] === expected) begin
             $display("  [PASS] mem[%0d] = 0x%08h (%0d)", addr, expected, expected);
             pass_count++;
@@ -66,11 +66,11 @@ module tb_riscv_universal;
     endtask
 
     // Parsing variables
-    reg [128*8-1:0] hex_file;
-    reg [128*8-1:0] expected_file;
-    reg [128*8-1:0] vcd_file;
-    integer fd, r, num_cycles_cfg, check_type, check_addr;
-    reg [31:0] check_value;
+    logic [128*8-1:0] hex_file;
+    logic [128*8-1:0] expected_file;
+    logic [128*8-1:0] vcd_file;
+    int fd, r, num_cycles_cfg, check_type, check_addr;
+    logic [31:0] check_value;
     bit passed;
 
     initial begin
@@ -108,14 +108,14 @@ module tb_riscv_universal;
         end
 
         // Release reset
-        repeat(2) @(posedge clk);
+        repeat (2) @(posedge clk);
         @(negedge clk);
         reset = 0;
 
         // Run
         $display("");
         $display("Running %0s for %0d cycles...", hex_file, num_cycles_cfg);
-        repeat(num_cycles_cfg) @(posedge clk);
+        repeat (num_cycles_cfg) @(posedge clk);
 
         // Verify results
         $display("");
@@ -141,7 +141,7 @@ module tb_riscv_universal;
         $display("");
         $display("----------------------------------------------------------------");
         $display("  Passed: %0d   Failed: %0d", pass_count, fail_count);
-        passed = (!fail_count && pass_count);     // the ONE place the verdict is decided
+        passed = (fail_count == 0 && pass_count > 0);   // the only place the verdict is decided
 
         if (passed)
             $display("RESULT: PASS  %0s", hex_file);
@@ -153,7 +153,6 @@ module tb_riscv_universal;
             $finish;
         else
             $fatal(1, "Test failed: %0s", hex_file);
-
     end
 
 endmodule

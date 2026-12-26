@@ -1,53 +1,32 @@
-/*
-Data Memory Module:
-- Can write or read data with RAM.
-- works with following memory size/type per instruction:
-        - byte (b)
-        - half word (h)
-        - word (w)
-        - unsigned byte (bu)
-        - unsigned half word (hu)
-- Part of the following instructions:
-    - lb
-    - lh
-    - lw
-    - lbu
-    - lhu
+// dmem: data RAM. Byte-addressable, synchronous write, asynchronous read.
+// Handles byte, halfword and word accesses (LB/LH/LW/LBU/LHU, SB/SH/SW);
+// loads are sign- or zero-extended.
 
-    - sb
-    - sh
-    - sw
-*/
 import riscv_pkg::*;
 
-module dmem
-#(
-    parameter int unsigned DEPTH = 1024    // 1024 words (4 KiB default), override at instantiation
-)
-(
-    // inputs
-    input logic [XLEN-1:0] write_data,
-    input logic [XLEN-1:0] addr,
-
-    // control signals
-    input logic clk,
-    input logic mem_write,
-    input logic mem_read,
-    input mem_size_t mem_size,           // MEM_BYTE, MEM_HALF, MEM_WORD
-    input logic      mem_unsigned,       // 0=sign-extend, 1=zero-extend (reads only)
-
+module dmem #(
+    parameter int unsigned DEPTH = 1024     // words (4 KiB)
+) (
+    input  logic            clk,
+    input  logic            mem_write,
+    input  logic            mem_read,
+    input  mem_size_t       mem_size,       // MEM_BYTE, MEM_HALF, MEM_WORD
+    input  logic            mem_unsigned,   // loads: 0 = sign-extend, 1 = zero-extend
+    input  logic [XLEN-1:0] addr,
+    input  logic [XLEN-1:0] write_data,
     output logic [XLEN-1:0] read_data
 );
+
     // RAM as 4 byte lanes per word: the byte-enable form Quartus infers as RAM.
     // ram[i] still reads as a full 32-bit word.
     logic [3:0][7:0] ram [0:DEPTH-1];
 
-    // Drop byte-select bits [1:0] to get word index
+    // Word index: drop the byte-offset bits [1:0]
     localparam int WORD_ADDR_W = $clog2(DEPTH);
     logic [WORD_ADDR_W-1:0] word_addr;
     assign word_addr = addr[WORD_ADDR_W+1:2];
 
-    // Byte enables + store data replicated onto the lanes it may land in
+    // Byte enables, and store data copied onto every lane it may land in
     logic [3:0]  byte_en;
     logic [31:0] lane_data;
 
@@ -72,7 +51,7 @@ module dmem
         endcase
     end
 
-    // write data logic
+    // Write
     always_ff @(posedge clk) begin
         if (mem_write) begin
             for (int i = 0; i < 4; i++)
@@ -80,7 +59,7 @@ module dmem
         end
     end
 
-    // read data logic: pick the addressed byte/half, then sign- or zero-extend
+    // Read: pick the addressed byte or halfword, then extend it
     logic [31:0] word;
     logic [7:0]  rd_byte;
     logic [15:0] rd_half;
@@ -97,7 +76,7 @@ module dmem
                 default:  read_data = '0;
             endcase
         end
-        else read_data = '0; // output zero (turn it off) when not reading (mem_read is 0)
+        else read_data = '0;    // drive 0 when not reading
     end
 
 endmodule

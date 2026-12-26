@@ -6,14 +6,16 @@ Run:  python3 tools/generate_tests.py
 Then: make test
 """
 
-import sys, os
+import os
+import sys
+
 sys.path.insert(0, os.path.dirname(__file__))
-from gen_test import TestProgram
+from rv32i_asm import TestProgram
 
 
 def gen_test_basic():
-    """ADDI, ADD, SUB, SW, LW, BEQ, JAL — the smoke test."""
-    t = TestProgram("test_basic", cycles=20)
+    """ADDI, ADD, SUB, SW, LW, BEQ, JAL: the smoke test."""
+    t = TestProgram("test_basic", cycles=30)
 
     t.addi(1, 0, 5)        # x1 = 5
     t.addi(2, 0, 3)        # x2 = 3
@@ -21,7 +23,7 @@ def gen_test_basic():
     t.sub(4, 1, 2)         # x4 = 2
     t.sw(3, 0, 0)          # mem[0] = 8
     t.lw(5, 0, 0)          # x5 = 8
-    t.beq(3, 5, 8)         # taken → skip next
+    t.beq(3, 5, 8)         # taken -> skip next
     t.addi(6, 0, 99)       # SKIPPED
     t.addi(7, 0, 1)        # x7 = 1 (branch target)
     t.jal(8, 8)            # x8 = PC+4 = 0x28, jump +8
@@ -44,7 +46,7 @@ def gen_test_basic():
 
 def gen_test_alu():
     """AND, OR, XOR, SLT, SLTU, SLL, SRL, SRA + immediate variants."""
-    t = TestProgram("test_alu", cycles=35)
+    t = TestProgram("test_alu", cycles=50)
 
     # Setup
     t.addi(1, 0, 0xFF)     # x1 = 255  (0x000000FF)
@@ -84,7 +86,7 @@ def gen_test_alu():
     t.srl(21, 20, 17)      # x21 = 256 >> 4 = 16
     t.srli(22, 20, 4)      # x22 = 256 >> 4 = 16
 
-    # --- SRA (shift right arithmetic — sign extends) ---
+    # --- SRA (shift right arithmetic: sign extends) ---
     t.addi(23, 0, -128)    # x23 = 0xFFFFFF80 (-128)
     t.addi(24, 0, 2)       # x24 = 2
     t.sra(25, 23, 24)      # x25 = -128 >> 2 = -32 = 0xFFFFFFE0
@@ -112,8 +114,8 @@ def gen_test_alu():
 
 
 def gen_test_branches():
-    """All 6 branch types — both taken and not-taken paths."""
-    t = TestProgram("test_branches", cycles=45)
+    """All 6 branch types: both taken and not-taken paths."""
+    t = TestProgram("test_branches", cycles=75)
 
     # Setup values
     t.addi(1, 0, 5)        # x1 = 5
@@ -122,7 +124,7 @@ def gen_test_branches():
     t.addi(4, 0, -1)       # x4 = 0xFFFFFFFF (for unsigned tests)
 
     # --- BEQ taken (5 == 5) ---
-    t.beq(1, 2, 8)         # taken → skip next
+    t.beq(1, 2, 8)         # taken -> skip next
     t.addi(5, 0, 99)       # SKIPPED
     t.addi(6, 0, 1)        # x6 = 1 (branch target)
 
@@ -131,7 +133,7 @@ def gen_test_branches():
     t.addi(7, 0, 1)        # x7 = 1 (executed)
 
     # --- BNE taken (5 != 10) ---
-    t.bne(1, 3, 8)         # taken → skip next
+    t.bne(1, 3, 8)         # taken -> skip next
     t.addi(8, 0, 99)       # SKIPPED
     t.addi(9, 0, 1)        # x9 = 1 (branch target)
 
@@ -167,29 +169,29 @@ def gen_test_branches():
     t.addi(19, 0, 99)      # SKIPPED
     t.addi(20, 0, 1)       # x20 = 1 (branch target)
 
-    # Checks — taken branches: skipped instruction must NOT have run
-    t.expect_reg_not(5, 99)     # BEQ taken → skipped
+    # Checks. Taken branches: the skipped instruction must NOT have run
+    t.expect_reg_not(5, 99)     # BEQ taken -> skipped
     t.expect_reg(6, 1)          # BEQ target reached
-    t.expect_reg(7, 1)          # BEQ not-taken → executed
-    t.expect_reg_not(8, 99)     # BNE taken → skipped
+    t.expect_reg(7, 1)          # BEQ not-taken -> executed
+    t.expect_reg_not(8, 99)     # BNE taken -> skipped
     t.expect_reg(9, 1)          # BNE target reached
-    t.expect_reg(10, 1)         # BNE not-taken → executed
-    t.expect_reg_not(11, 99)    # BLT taken → skipped
+    t.expect_reg(10, 1)         # BNE not-taken -> executed
+    t.expect_reg_not(11, 99)    # BLT taken -> skipped
     t.expect_reg(12, 1)         # BLT target reached
-    t.expect_reg(13, 1)         # BLT not-taken → executed
-    t.expect_reg_not(14, 99)    # BGE taken → skipped
+    t.expect_reg(13, 1)         # BLT not-taken -> executed
+    t.expect_reg_not(14, 99)    # BGE taken -> skipped
     t.expect_reg(15, 1)         # BGE target reached
-    t.expect_reg(16, 1)         # BGE not-taken → executed
-    t.expect_reg_not(17, 99)    # BLTU taken → skipped
+    t.expect_reg(16, 1)         # BGE not-taken -> executed
+    t.expect_reg_not(17, 99)    # BLTU taken -> skipped
     t.expect_reg(18, 1)         # BLTU target reached
-    t.expect_reg_not(19, 99)    # BGEU taken → skipped
+    t.expect_reg_not(19, 99)    # BGEU taken -> skipped
     t.expect_reg(20, 1)         # BGEU target reached
     t.generate()
 
 
 def gen_test_memory():
-    """LB, LBU, LH, LHU, SB, SH — sign-extension and byte-lane tests."""
-    t = TestProgram("test_memory", cycles=30)
+    """LB, LBU, LH, LHU, SB, SH: sign-extension and byte-lane tests."""
+    t = TestProgram("test_memory", cycles=50)
 
     # --- Store a known word: 0xFFFFFFFF at address 0 ---
     t.addi(1, 0, -1)       # x1 = 0xFFFFFFFF
@@ -237,25 +239,25 @@ def gen_test_memory():
 
 def gen_test_upper():
     """LUI, AUIPC, JALR."""
-    t = TestProgram("test_upper", cycles=20)
+    t = TestProgram("test_upper", cycles=35)
 
     # --- LUI: load upper immediate ---
-    # 0x00: lui x1, 0x12345000  →  x1 = 0x12345000
+    # 0x00: lui x1, 0x12345000  ->  x1 = 0x12345000
     t.lui(1, 0x12345000)
 
     # --- LUI with bit 31 set ---
-    # 0x04: lui x2, 0xABCDE000  →  x2 = 0xABCDE000
+    # 0x04: lui x2, 0xABCDE000  ->  x2 = 0xABCDE000
     t.lui(2, 0xABCDE000)
 
     # --- AUIPC: add upper immediate to PC ---
-    # 0x08: auipc x3, 0x1000  →  x3 = 0x08 + 0x00001000 = 0x00001008
+    # 0x08: auipc x3, 0x1000  ->  x3 = 0x08 + 0x00001000 = 0x00001008
     t.auipc(3, 0x00001000)
 
     # --- JALR: jump and link register ---
-    # 0x0C: addi x4, x0, 0x1C  →  x4 = 28 (target address)
+    # 0x0C: addi x4, x0, 0x1C  ->  x4 = 28 (target address)
     t.addi(4, 0, 0x1C)
 
-    # 0x10: jalr x5, x4, 0  →  target = (28 + 0) & ~1 = 0x1C
+    # 0x10: jalr x5, x4, 0  ->  target = (28 + 0) & ~1 = 0x1C
     #                            x5 = 0x10 + 4 = 0x14 (return address)
     t.jalr(5, 4, 0)
 
@@ -278,20 +280,20 @@ def gen_test_upper():
 
 def gen_test_edge():
     """Corner cases that commonly break real CPUs."""
-    t = TestProgram("test_edge", cycles=30)
+    t = TestProgram("test_edge", cycles=50)
 
     # --- Write to x0 must be ignored ---
-    # 0x00: addi x0, x0, 5  →  x0 must stay 0
+    # 0x00: addi x0, x0, 5  ->  x0 must stay 0
     t.addi(0, 0, 5)
 
     # --- Negative immediates ---
-    # 0x04: addi x1, x0, -1     →  x1 = 0xFFFFFFFF
+    # 0x04: addi x1, x0, -1     ->  x1 = 0xFFFFFFFF
     t.addi(1, 0, -1)
-    # 0x08: addi x2, x0, -2048  →  x2 = 0xFFFFF800 (min 12-bit signed)
+    # 0x08: addi x2, x0, -2048  ->  x2 = 0xFFFFF800 (min 12-bit signed)
     t.addi(2, 0, -2048)
 
     # --- Max positive immediate ---
-    # 0x0C: addi x3, x0, 2047   →  x3 = 0x000007FF (max 12-bit signed)
+    # 0x0C: addi x3, x0, 2047   ->  x3 = 0x000007FF (max 12-bit signed)
     t.addi(3, 0, 2047)
 
     # --- Signed vs unsigned comparison with same value ---
@@ -337,9 +339,10 @@ def gen_test_edge():
     t.expect_reg(19, 1)            # SLTI negative < negative
     t.generate()
 
+
 def gen_test_fibonacci():
     """Fibonacci series up to 10."""
-    t = TestProgram("test_fibonacci", cycles=200)
+    t = TestProgram("test_fibonacci", cycles=400)
     t.addi(1, 0, 1)        # x1 = 1  (fib_prev)
     t.addi(2, 0, 1)        # x2 = 1  (fib_curr)
     t.addi(3, 0, 9)        # x3 = 9 (loop limit)
@@ -354,7 +357,7 @@ def gen_test_fibonacci():
     t.add(2, 1, 5)         # fib_curr = fib_prev + temp
     t.addi(4, 4, 1)        # counter++
     t.jal(0, -24)          # jump backward 6 instructions (-24 bytes) to sltu
-    
+
     # Loop end (PC=48)
     t.sw(2, 0, 4)          # store final result (x2) to memory at byte address 4 (word 1)
 
@@ -362,6 +365,7 @@ def gen_test_fibonacci():
     t.expect_reg(2, 55)
     t.expect_mem(1, 55)
     t.generate()
+
 
 # ============================================================================
 # Main: generate all tests

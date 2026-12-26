@@ -1,9 +1,8 @@
-// Control Unit — decodes opcode/funct3/funct7 into datapath control signals.
-// Covers all 40 unprivileged RV32I instructions.
+// control: decodes opcode, funct3 and funct7 into datapath control signals.
+// Implements 37 RV32I instructions; FENCE, ECALL and EBREAK decode as no-ops.
 //
-// Pipeline note: Branch resolution (pc_src) is NOT computed here.
-// The `branch` and `jump` flags are piped to EX, where the ALU zero flag
-// and funct3 determine pc_src.
+// Branches are not resolved here. The branch and jump flags travel to EX,
+// where the ALU zero flag and funct3 decide the next PC.
 
 import riscv_pkg::*;
 
@@ -29,7 +28,7 @@ module control (
 );
 
     always_comb begin
-        // Safe defaults — no writes, no branches
+        // Safe defaults: no writes, no branches
         reg_write    = 1'b0;
         alu_control  = ALU_ADD;
         alu_src_1    = 1'b0;
@@ -120,7 +119,7 @@ module control (
                 endcase
             end
 
-            // Branch — ALU computes comparison, EX stage resolves taken/not-taken
+            // Branch: ALU does the comparison, EX decides taken / not taken
             OP_BRANCH: begin
                 branch    = 1'b1;
                 alu_src_2 = 1'b0;
@@ -135,7 +134,7 @@ module control (
                 endcase
             end
 
-            // JAL: rd ← PC+4, PC ← PC+Imm
+            // JAL: rd = PC + 4, PC = PC + imm
             OP_JAL: begin
                 reg_write  = 1'b1;
                 result_src = RESULT_PC4;
@@ -143,7 +142,7 @@ module control (
                 imm_src    = IMM_J;
             end
 
-            // JALR: rd ← PC+4, PC ← (rs1+Imm) & ~1
+            // JALR: rd = PC + 4, PC = (rs1 + imm) & ~1
             OP_JALR: begin
                 reg_write   = 1'b1;
                 alu_src_2   = 1'b1;
@@ -153,7 +152,7 @@ module control (
                 imm_src     = IMM_I;
             end
 
-            // LUI: rd ← ImmExt
+            // LUI: rd = imm
             OP_LUI: begin
                 reg_write   = 1'b1;
                 alu_src_2   = 1'b1;
@@ -162,7 +161,7 @@ module control (
                 imm_src     = IMM_U;
             end
 
-            // AUIPC: rd ← PC + ImmExt
+            // AUIPC: rd = PC + imm
             OP_AUIPC: begin
                 reg_write   = 1'b1;
                 alu_src_1   = 1'b1;         // PC
@@ -172,7 +171,7 @@ module control (
                 imm_src     = IMM_U;
             end
 
-            // FENCE / ECALL / EBREAK — NOP
+            // FENCE / ECALL / EBREAK: no-op
             OP_FENCE,
             OP_SYSTEM: begin
             end

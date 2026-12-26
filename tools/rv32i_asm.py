@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """
-RISC-V RV32I Test Generator
+Minimal RV32I assembler for the directed tests.
 
-Encodes RV32I assembly instructions into machine code (.hex) and
-generates expected results (.expected) for the universal testbench.
+Encodes RV32I instructions into machine code (.hex) and writes the expected
+results (.expected) that tb_riscv_universal checks. Used by
+generate_tests.py and gen_led_counter.py.
 
 Usage:
-    from gen_test import TestProgram
+    from rv32i_asm import TestProgram
 
     t = TestProgram("test_branches", cycles=30)
     t.addi(1, 0, 5)          # x1 = 5
@@ -33,6 +34,12 @@ import os
 def _bits(value, width):
     """Mask value to width bits (handles negative via two's complement)."""
     return value & ((1 << width) - 1)
+
+
+def _sign_extend(value, bits):
+    """Sign-extend a value from 'bits' width to Python int."""
+    mask = 1 << (bits - 1)
+    return ((value & ((1 << bits) - 1)) ^ mask) - mask
 
 
 def _encode_r(funct7, rs2, rs1, funct3, rd, opcode=0b0110011):
@@ -304,9 +311,3 @@ class TestProgram:
     # ----------------------------------------------------------------
     def _emit(self, word, comment):
         self.instructions.append((_bits(word, 32), comment))
-
-
-def _sign_extend(value, bits):
-    """Sign-extend a value from 'bits' width to Python int."""
-    mask = 1 << (bits - 1)
-    return ((value & ((1 << bits) - 1)) ^ mask) - mask

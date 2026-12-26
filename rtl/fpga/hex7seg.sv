@@ -1,5 +1,5 @@
-// Hex digit → 7-segment pattern for the DE1-SoC displays.
-// Segments are active LOW; seg[0]=a ... seg[6]=g.
+// hex7seg: hex digit to 7-segment pattern for the DE1-SoC displays.
+// Segments are active low; seg[0] = a ... seg[6] = g.
 
 module hex7seg (
     input  logic [3:0] hex,

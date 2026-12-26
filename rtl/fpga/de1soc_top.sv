@@ -1,12 +1,10 @@
-// ============================================================================
-// DE1-SoC board wrapper for the pipelined RV32I core
+// de1soc_top: DE1-SoC board wrapper for the pipelined RV32I core.
 //
 //   CLOCK_50   CPU clock (50 MHz)
 //   KEY[0]     reset (active-low push-button)
 //   SW[9:0]    readable by software at 0x8000_0004
 //   LEDR[9:0]  io_out[9:0]  (software writes 0x8000_0000)
 //   HEX5-HEX0  io_out[23:0] in hex
-// ============================================================================
 
 module de1soc_top #(
     parameter IMEM_INIT_F = "led_counter.hex"  // relative to the Quartus project dir

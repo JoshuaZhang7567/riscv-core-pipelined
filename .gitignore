@@ -1,11 +1,11 @@
-# --- Simulation Outputs ---
-# Compiled binaries and temporary execution files
+# --- Simulation outputs ---
+# Compiled simulations, logs and pass markers
 build/
 *.out
 *.log
 
-# --- Waveform Data ---
-# These files can be huge and shouldn't be uploaded to GitHub
+# --- Waveforms ---
+# These can be huge and shouldn't be uploaded to GitHub
 *.vcd
 *.fst
 *.gtkw
@@ -13,11 +13,12 @@ build/
 # --- Python ---
 __pycache__/
 
-# --- macOS Metadata ---
+# --- macOS metadata ---
 .DS_Store
 
-# --- VS Code Settings ---
+# --- Editor settings ---
 .vscode/
+
 # --- Quartus build products ---
 fpga/**/db/
 fpga/**/incremental_db/
