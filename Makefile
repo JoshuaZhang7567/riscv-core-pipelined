@@ -37,8 +37,11 @@ all: compile
 
 compile: $(SIM)
 
-# Run every test (even after a failure), then print the summary and set the exit code
+# Run every test (even after a failure), then print the summary and set the exit code.
+# Compile first: if that fails, stop here. Otherwise .pass markers and logs
+# left from an earlier run would be counted as passes.
 test:
+	@$(MAKE) --no-print-directory compile || { echo "  FAIL  compile error, no tests ran"; exit 1; }
 	-$(MAKE) -k run
 	@pass=0; fail=0; \
 	for t in $(TESTS); do \

@@ -91,8 +91,10 @@ module tb_riscv_universal;
             $fatal;
         end
 
-        // Load program while CPU is held in reset
+        // Load program while CPU is held in reset. imem fills itself with NOPs at
+        // time 0, so wait until that is done or it could overwrite the program.
         reset = 1;
+        #1;
         $readmemh(hex_file, dut.instr_mem.rom);
 
         // Read cycle count from expected-results file
