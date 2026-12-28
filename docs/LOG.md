@@ -8,13 +8,13 @@ real bugs also go in `BUGS.md`.
 
 | Item | State |
 | --- | --- |
-| Phase | 1 (tools): everything done except the gate's first green CI run |
+| Phase | **On hold since 2026-12-28.** 2 (trace port, memory map, C). Phase 1 gate accepted with one open item: a fully green CI run |
 | `make test` | 7 passed, 0 failed |
 | `make fpga-sim` | PASS (65,543 cycles per count with SW = 0, 131,079 with SW = 1) |
-| `make lint` | clean, 0 warnings (was 26) |
+| `make lint` | **fails** with 1 warning: `valid_D` is not read by anything yet (clean at `e767565`) |
 | `make uvm-smoke` | PASS, 1,000 items, 100% covergroup coverage (23/23 bins) |
-| Git | `main` has the cleanup (`c050285`, not pushed). Phase 1 work is uncommitted on `uvm-verification` |
-| Next | Commit, push, confirm CI is green; then phase 2 (trace port, memory map, C program) |
+| Git | `main` has the cleanup (`c050285`). Phase 1 is `e767565` on `uvm-verification`; phase 2 work so far is the commit after it |
+| Next | `valid_E`, `valid_M`, `valid_W`, then the trace port |
 
 ---
 
@@ -46,7 +46,7 @@ real bugs also go in `BUGS.md`.
 - Added the UVM library as a Git submodule, pinned: `third_party/uvm-verilator` at `5d72b66`.
 - `make uvm-smoke`: a UVM test with constrained `randomize()`, a covergroup with a cross, and `$system`. It does not use the CPU.
 - `make lint`: Verilator `-Wall` on the core and on the board wrapper, with waivers only for intentional design choices, each with its reason (`lint/verilator.vlt`).
-- CI workflow: `make test` + `make fpga-sim`, and `make lint`, as two jobs on macOS. Not yet run on GitHub.
+- CI workflow: `make test` + `make fpga-sim`, and `make lint`, as two jobs on macOS.
 - Your RTL fixes: moved `import riscv_pkg::*` into each module header (8 files; done by Claude at your request) and removed `cout` from the ALU (done by you).
 
 ### Checks that the tools can fail, not only pass
@@ -72,7 +72,27 @@ real bugs also go in `BUGS.md`.
 | A comment starting with "Verilator" broke the build | Verilator reads such comments as pragmas | Reworded the comment |
 | Lint waiver for `rst_sync` didn't match | The warning names the signal `'de1soc_top.rst_sync'` | Fixed the waiver pattern |
 | **`make test` reported 7 passed while the RTL didn't compile** | Old `.pass` files and logs in `build/` were counted | `make test` compiles first and stops on failure. Logged in BUGS.md #1 |
+| First CI run: test job cancelled after 15 minutes, never started | GitHub had no free macOS runner (its own annotation on the job says so). The lint job got one after 10 minutes and passed | Not a code problem. Re-run the job; move it to Linux if this keeps happening |
 | Removing `cout` left a 33-bit sum assigned to 32 bits (`WIDTHTRUNC`) | `{1'b0, a}` and `33'd1` were only there to hold the carry | You made the operands 32 bits. Lint is clean |
+
+---
+
+## 2026-12-27: phase 2 starts
+
+### Done
+
+- Phase 1 gate accepted with one open item (a fully green CI run).
+- Linker script, startup code, `tools/elf2hex.py`, and an 8 x 8 matrix multiply in C (`sw/c/`). The Mac build of the same source generates the expected results.
+- `make spike-run C=matmul` passes on Spike. It has **not** run on the CPU yet: that needs the trace port and the memory map change.
+- Checked that it can fail: with 3 of the 64 expected values changed, Spike reports exit code 3.
+- `valid_D` added to the IF/ID register (done by you).
+
+---
+
+## 2026-12-28: UVM work put on hold
+
+- Everything so far is committed on `uvm-verification`. `make test` passes 7/7 with `valid_D` in place.
+- To resume: add `valid_E` to ID/EX (cleared by `reset || flushE`, otherwise a copy of `valid_D`), then `valid_M` and `valid_W`.
 
 ---
 

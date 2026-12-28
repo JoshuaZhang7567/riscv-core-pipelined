@@ -240,7 +240,7 @@ A gate must pass before the next phase starts, unless a checkpoint says otherwis
 - [x] Install Verilator 5.054 or later, a RISC-V GCC and Spike
 - [x] Small UVM test with a constrained `randomize()`, a `covergroup` and a coverage report
 - [x] Record the chosen simulator and its command here: Verilator 5.054 with z3 5.5.0 as its constraint solver, and the UVM library from `chipsalliance/uvm-verilator` (based on IEEE 1800.2-2020) pinned at `5d72b66` as the submodule `third_party/uvm-verilator`. Command: `make uvm-smoke SEED=<n>`
-- [ ] GitHub Actions runs `make test` and `make lint` on every push (workflow written; not yet run on GitHub, and `make lint` has 9 open findings)
+- [x] GitHub Actions runs `make test` and `make lint` on every push. First run (`e767565`): lint job green; the test job was cancelled because GitHub had no free macOS runner
 
 Day 1 findings that later phases depend on:
 
@@ -251,11 +251,13 @@ Day 1 findings that later phases depend on:
 
 **Gate:** the small UVM test prints coverage, and CI is green. If Verilator fails, try the next simulator the same day.
 
+**Gate result, 2026-12-27:** accepted by the user with one open item. The smoke test passes and the lint job is green on GitHub. The test job never got a runner (GitHub capacity, not the code), and `make test` and `make fpga-sim` pass locally on the same commit. Still to do: get one fully green run. If macOS runners stay unavailable, move the test job to Linux after checking the design with its older Icarus.
+
 ### Phase 2: trace, memory map and C (days 2-3, 8 hours)
 
 - [ ] `valid` bits and trace port
 - [ ] `RESET_PC` and the I/O move
-- [ ] Linker script, startup code and `make run-elf` (AI writes these)
+- [ ] Linker script, startup code and `make run-elf` (AI writes these). Linker script, startup code, `make elf` and `make spike-run` done 2026-12-27; `make run-elf` needs the trace port and memory map first
 - [ ] A C matrix multiply that matches the same program run on the Mac
 
 **Gate:** `make test` and `make fpga-sim` still pass, and the C result is correct.
@@ -381,3 +383,4 @@ Always call the planted bugs "injected." Report real bugs separately, and only i
 | 2026-12-25 | AI writes setup scripts | They are not the skills this project is meant to show |
 | 2026-12-26 | Verilator 5.054 + `uvm-verilator` as a pinned submodule | Smoke test passed with full DPI and 0 UVM warnings. The official `uvm-core` 2020.3.1 also ran, but only with `UVM_NO_DPI`, because it has no Verilator DPI backend |
 | 2026-12-26 | CI on macOS runners with Homebrew | Same Icarus and Verilator releases as local development |
+| 2026-12-27 | Start phase 2 before the first fully green CI run | The only failure was GitHub runner capacity; everything passes locally |

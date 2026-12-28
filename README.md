@@ -210,6 +210,8 @@ they don't affect results.
 | `make clean` | Delete everything in `build/` |
 | `make fpga-sim` | Simulate the DE1-SoC wrapper running the LED counter demo |
 | `make lint` | Verilator lint of the core and the board wrapper (`-Wall`; intentional waivers in `lint/verilator.vlt`) |
+| `make elf C=<name>` | Compile `sw/c/<name>.c` for RV32I; writes the ELF and one hex file per memory to `build/sw/` |
+| `make spike-run C=<name>` | Run that program on Spike; passes if `main` returns 0 |
 | `make uvm-smoke SEED=<n>` | UVM tool check: constrained `randomize()`, a covergroup report, `$system` |
 
 Variables can be overridden on the command line, for example:
@@ -347,8 +349,9 @@ riscv-core-pipelined/
 │   ├── system/              # Universal self-checking testbench
 │   └── fpga/                # Board-level smoke test for the DE1-SoC wrapper
 ├── sw/
-│   └── asm/                 # Test programs (.hex) and expected results (.expected)
-├── tools/                   # rv32i_asm.py encoder, test and demo-program generators
+│   ├── asm/                 # Test programs (.hex) and expected results (.expected)
+│   └── c/                   # C programs, startup code and linker script
+├── tools/                   # rv32i_asm.py encoder, test and demo-program generators, elf2hex.py
 ├── lint/                    # Verilator lint waivers, each with its reason
 ├── verif/                   # UVM environment (in progress); smoke/ holds the tool check
 ├── third_party/

@@ -74,16 +74,19 @@ module riscv_top
     //  IF/ID Pipeline Register (stall + flush)
     // ========================================================================
     logic [XLEN-1:0] instr_D, pc_D, pc_plus4_D;
+    logic valid_D;
 
     // Synchronous reset: flushD is a synchronous signal, so it cannot share an
     // async-reset condition (Quartus error 10200). Reset is held for several
     // cycles, so a synchronous clear is equivalent here.
     always_ff @(posedge clk)
         if (reset || flushD) begin
+            valid_D <= 1'b0;
             instr_D    <= 32'h0000_0013; // NOP (addi x0, x0, 0)
             pc_D       <= '0;
             pc_plus4_D <= '0;
         end else if (~stallD) begin
+            valid_D <= 1'b1;
             instr_D    <= instr_F;
             pc_D       <= pc_F;
             pc_plus4_D <= pc_plus4_F;

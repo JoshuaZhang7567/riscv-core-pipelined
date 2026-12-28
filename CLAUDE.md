@@ -8,9 +8,10 @@ Read `docs/PLAN.md` before starting any task. It holds the spec, the phases and 
 
 Update this section at the end of every session.
 
-- Phase: 1 (tools). Tools installed, UVM smoke test passes, CI workflow written.
-- Last passing gate: none (phase 1 needs CI green)
-- Next task: the user fixes the 9 `make lint` findings (move `import riscv_pkg::*` into each module header; remove the unused `cout` in `alu.sv`), then push and confirm CI is green
+- **On hold since 2026-12-28, at the user's request.** The UVM work stays on the `uvm-verification` branch; do not continue it until the user says so
+- Phase: 2 (trace port, memory map, C)
+- Last passing gate: phase 1, accepted 2026-12-27 with one open item: a fully green CI run (GitHub had no macOS runner for the test job)
+- Next task when it resumes: `valid_D` is in `riscv_top.sv`; the user adds `valid_E`, `valid_M` and `valid_W`, then designs the trace struct. Until something reads `valid_D`, `make lint` fails with one `UNUSEDSIGNAL` warning
 - UVM simulator: Verilator 5.054 + z3, UVM from `third_party/uvm-verilator` (see PLAN.md section 10, phase 1)
 - Bug hunt: not started
 - Known issues: see PLAN.md, section 3
@@ -76,6 +77,8 @@ These exist today:
 - `make fpga-sim`: board wrapper simulation
 - `make lint`: Verilator lint; waivers with reasons in `lint/verilator.vlt`
 - `make uvm-smoke SEED=<n>`: phase 1 UVM tool check
+- `make elf C=matmul`: build `sw/c/<name>.c` into an ELF and two hex files in `build/sw`
+- `make spike-run C=matmul`: run that program on Spike alone
 
 These are to be created by the plan:
 

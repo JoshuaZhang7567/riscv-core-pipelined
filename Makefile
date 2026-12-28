@@ -48,6 +48,18 @@ UVM_VFLAGS := --binary --timing --vpi -j 0 --coverage-user verif/uvm_lib.vlt \
 SMOKE_DIR  := $(UVM_BUILD)/smoke
 SMOKE_BIN  := $(SMOKE_DIR)/obj/uvm_smoke
 
+# --- Compiled C programs (sw/c) ---
+# C is a program name in sw/c, without .c. Outputs go to build/sw.
+CROSS     ?= riscv64-elf-
+HOSTCC    ?= cc
+SPIKE     ?= spike
+C         ?= matmul
+SW_BUILD  := $(BUILD)/sw
+ELF       ?= $(SW_BUILD)/$(C).elf
+RV_CFLAGS := -march=rv32i -mabi=ilp32 -O2 -Wall -Wextra -ffreestanding \
+             -fno-tree-loop-distribute-patterns -nostdlib -nostartfiles
+SPIKE_ARGS := --isa=rv32i -m0x80000000:0x20000
+
 # If a recipe fails, delete the target it was writing
 .DELETE_ON_ERROR:
 
@@ -107,6 +119,26 @@ $(FPGA_SIM): $(FPGA_SIM_SRC)
 	mkdir -p $(BUILD)
 	$(IVERILOG) $(IVFLAGS) -o $@ $^
 
+# --- Compiled C programs ---
+# elf: build one program and its two memory images
+elf: $(ELF)
+
+# The host build of the same source produces the expected results
+$(SW_BUILD)/%_expected.h: sw/c/%.c
+	mkdir -p $(SW_BUILD)
+	$(HOSTCC) -DHOST -O2 -Wall -Wextra -o $(SW_BUILD)/$*_host $<
+	$(SW_BUILD)/$*_host > $@
+
+$(SW_BUILD)/%.elf: sw/c/%.c $(SW_BUILD)/%_expected.h sw/c/crt0.S sw/c/link.ld tools/elf2hex.py
+	$(CROSS)gcc $(RV_CFLAGS) -I$(SW_BUILD) -T sw/c/link.ld sw/c/crt0.S $< -lgcc -o $@
+	OBJCOPY=$(CROSS)objcopy python3 tools/elf2hex.py $@ $(SW_BUILD)/$*.imem.hex $(SW_BUILD)/$*.dmem.hex
+
+# spike-run: run a program on Spike alone. Exit code 0 means main returned 0.
+spike-run: $(ELF)
+	@$(SPIKE) $(SPIKE_ARGS) $(ELF); rc=$$?; \
+	if [ $$rc -eq 0 ]; then echo "  Spike: PASS  $(ELF)"; \
+	else echo "  Spike: FAIL  $(ELF) (exit code $$rc)"; exit 1; fi
+
 # --- Lint: the core with its default parameters, then the board wrapper ---
 lint:
 	$(VERILATOR) $(LINT_FLAGS) --top-module riscv_top $(LINT_WAIVERS) $(RTL_SRC)
@@ -143,4 +175,6 @@ $(UVM_SRC)/uvm_pkg.sv:
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all compile test run waves fpga-sim lint uvm-smoke clean
+.PRECIOUS: $(SW_BUILD)/%_expected.h
+
+.PHONY: all compile test run waves fpga-sim lint uvm-smoke elf spike-run clean
